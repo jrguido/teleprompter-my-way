@@ -1,0 +1,19 @@
+# Teleprompter My Way
+
+A free teleprompter in one HTML file. It places your script beside the camera and scrolls by following your words, by moving while you talk, or on a timer. It runs in the browser on iPhone, iPad and Mac.
+
+The app's code comes here once the first version is approved.
+
+## What the free version has
+
+- 3 scripts, typed or pasted
+- Three scrolling modes: follow my words, move while I talk, and timer
+- Speed, countdown and text size
+- Three text positions: under camera, around camera and top half
+- Day and dark mode
+- Full screen
+- Gestures to pause and change speed
+
+## Licence
+
+To be added before this repository goes public.
