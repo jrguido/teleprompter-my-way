@@ -16,4 +16,4 @@ The app's code comes here once the first version is approved.
 
 ## Licence
 
-To be added before this repository goes public.
+Source available, under the [MIT License with the Commons Clause](LICENSE). You can use, change and share the code for free, and use the app for paid work. You cannot sell the app.
