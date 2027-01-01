@@ -1,14 +1,14 @@
 # Teleprompter My Way
 
-A free teleprompter in one HTML file. It places your script beside the camera and scrolls by following your words, by automatic scrolling while you talk, or on a timer. It runs in the browser on iPhone, iPad and Mac.
+A teleprompter in one HTML file. It places your script beside the camera and scrolls by following your words, by automatic scrolling while you talk, or on a timer. It runs in the browser on iPhone, iPad and Mac.
 
 ## How to use it
 
 Download `index.html` and put it on any website with https, or run `python3 -m http.server` in its folder and open http://localhost:8000. There is nothing to install or build. Follow my words needs Chrome or Safari.
 
-## What the free version has
+## What it has
 
-- 3 scripts, typed or pasted
+- As many scripts as you like, typed or pasted
 - Three scrolling modes: follow my words, automatic scrolling, and timer
 - Speed, countdown and text size
 - Three text positions: under camera, around camera and top half

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Teleprompter My Way</title>
-<meta name="description" content="A free teleprompter in one HTML file. It places your script beside the camera and scrolls by following your words, while you talk, or on a timer.">
+<meta name="description" content="A teleprompter in one HTML file. It places your script beside the camera and scrolls by following your words, while you talk, or on a timer.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
@@ -299,7 +299,7 @@ const MODE={words:'Follow my words',level:'Automatic Scrolling',timer:'Timer'},P
 let who=String(load('vp.name','')||'').slice(0,40);
 const lang0=navigator.language||'en-US';
 const set=Object.assign({full:matchMedia('(pointer:fine)').matches,mode:'words',lang:lang0,wpm:140,count:3,size:phone()?32:40,theme:'dark'},PLACE[phone()?'half':'under'](),load('vp.set',{}));
-const MAX_SCRIPTS=3,LEAD=1.35;
+const LEAD=1.35;
 /* Day and dark mode set the colours of the text and its background. */
 const THEME={dark:{color:'#ffffff',back:'#000000'},day:{color:'#111111',back:'#ffffff'}};
 if(!THEME[set.theme])set.theme='dark';
@@ -400,7 +400,6 @@ if(!scripts.length)scripts=[SAMPLE];
 const now=()=>scripts.find(s=>s.id===cur)||scripts[0];
 cur=now().id;
 const keep=()=>{save('vp.scripts',scripts);save('vp.cur',cur)};
-const mine=()=>scripts.filter(s=>!s.sample).length;
 function drawList(){
   $('list').replaceChildren(...scripts.map(s=>{
     const li=document.createElement('li'),p=document.createElement('button'),m=document.createElement('span'),d=document.createElement('button');
@@ -422,7 +421,6 @@ function remove(s){
 function edited(){const s=now();s.name=$('name').value;s.text=$('script').value;delete s.sample;keep();drawList();parse()}
 $('name').oninput=$('script').oninput=edited;
 $('newBtn').onclick=()=>{
-  if(mine()>=MAX_SCRIPTS){say(`The app holds ${MAX_SCRIPTS} scripts. Delete one first.`);return}
   pick(add('Untitled','').id);tab('edit');$('script').focus()};
 
 /* ---------- First screen ---------- */
