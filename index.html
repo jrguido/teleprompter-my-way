@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Teleprompter My Way</title>
+<meta name="description" content="A free teleprompter in one HTML file. It places your script beside the camera and scrolls by following your words, while you talk, or on a timer.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--desk:light-dark(#e6e5f1,#211f33);--panel:light-dark(#fff,#2d2a45);--ink:light-dark(#17152b,#f1f0fa);
+--soft:light-dark(#55526e,#b5b2ce);--line:light-dark(#8986a3,#77739a);--red:#d3202a;--focus:light-dark(#3a2fd0,#b9b3ff);
+--frame:light-dark(#4b3fd6,#a9a3ff);--safe:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#000}
+body{color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible Next",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;padding:0 26px}
+.go:hover{background:#b21820;border-color:#b21820}
+
+/* Reading area */
+#stage{position:fixed;inset:0;top:var(--safe);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#area{position:absolute;overflow:hidden}
+#rate{position:absolute;right:6px;bottom:6px;background:rgb(0 0 0/.78);color:#fff;border:1px solid rgb(255 255 255/.7);border-radius:6px;padding:2px 8px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+body:not(.play) #rate{display:none}
+#hud{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;background:rgb(0 0 0/.82);color:#fff;border:2px solid #fff;border-radius:8px;padding:8px 16px;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;max-width:calc(100% - 32px)}
+#text{position:absolute;inset:0 0 auto;will-change:transform;font-weight:600}
+.ln{white-space:nowrap;text-align:center}
+.ln.gap{display:grid}
+.ln.gap>:first-child{text-align:right}.ln.gap>:last-child{text-align:left}
+.long{white-space:normal;overflow-wrap:anywhere}
+.said{opacity:.38}:root[data-theme=light] .said{opacity:.48}
+#probe{position:absolute;visibility:hidden;height:0;overflow:hidden;white-space:nowrap;font-weight:600}
+#probe span{display:inline-block;white-space:pre}
+#frame{position:absolute;border:2px dashed var(--frame);border-radius:6px;pointer-events:none}
+#count{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0/.75);color:#fff;font-size:90px;font-weight:700}
+body.play #frame{display:none}
+#guide{position:fixed;inset:var(--safe) 0 0;background:var(--desk);z-index:8;overflow:auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+#guide>div{max-width:640px;margin:auto;display:grid;gap:14px}
+#guide h2{margin:0;font-size:24px;line-height:1.1}#guide h3{margin:6px 0 0;font-size:18px}.gpane{display:grid;gap:14px}.gpane[hidden]{display:none}#p-gest h3{margin:14px 0 8px;font-size:16px}#p-gest h3:first-child{margin-top:0}#guide p{margin:0}
+.gest{margin:0;display:grid;gap:8px}.gest div{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:12px;align-items:baseline;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.gest dt{font-weight:700}.gest dd{margin:0}
+#sets h3{margin:14px 0 6px;font-size:16px}
+.ctl:has(:disabled){opacity:.5}:root[data-theme=light] .ctl:has(:disabled){opacity:.7}
+
+/* Controls */
+#desk{position:fixed;inset:46% 0 0;background:var(--desk);display:flex;flex-direction:column}
+body.play #desk,body.adjust #desk{display:none}
+#top{display:flex;gap:10px;align-items:center;padding:12px 20px;flex-wrap:wrap}
+#top h1{font-size:22px;line-height:1.1;margin:0 auto 0 0}
+#tabs{display:none}
+#cols{flex:1;display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.1fr) minmax(280px,1.5fr);gap:20px;padding:0 20px calc(16px + env(safe-area-inset-bottom,0px));min-height:0}
+#cols>section{min-height:0;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+#list{list-style:none;margin:0;padding:3px;overflow:auto;flex:1}
+#list li{display:flex}
+#list button{border-color:transparent;background:none;text-align:left}
+#list .pick{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 10px}
+#list .del{padding:0;text-align:center;width:44px;flex:none;color:var(--soft);font-size:20px}
+#list [aria-current=true]{background:var(--panel);font-weight:700}
+#name,#script{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px}
+#name{font-weight:700;min-height:44px}
+#script{flex:1;resize:none;min-height:80px;line-height:1.55}
+#script::placeholder{color:var(--soft)}
+#cols>#sets{display:block;overflow:auto;padding:3px}
+#groups{display:flex;flex-wrap:wrap;gap:0 4px;position:sticky;top:-3px;z-index:1;background:var(--desk);border-bottom:1px solid var(--line);margin-bottom:12px}
+#groups button{flex:1 0 auto;white-space:nowrap;padding:0 10px;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:var(--soft)}
+#groups button:hover{color:var(--ink)}
+#groups [aria-selected=true]{color:var(--ink);border-bottom-color:var(--red);font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg button{padding:4px 6px;line-height:1.15;font-size:15px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--desk);border-color:var(--ink);font-weight:700}
+.ctl{display:grid;grid-template-columns:118px minmax(0,1fr) 74px;gap:10px;align-items:center;min-height:44px}
+.ctl output{text-align:right;font-variant-numeric:tabular-nums}
+.ctl input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--focus);background:none}
+.ctl select,.ctl input[type=text]{grid-column:2/4;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px}
+.ctl input[type=checkbox]{width:26px;height:26px;margin:0;accent-color:var(--focus)}
+.hint{margin:0 0 6px;color:var(--soft);font-size:15px}
+
+body.play #playbar,body.adjust #adjbar{display:flex}
+#adjbar{pointer-events:none}#adjbar button,#adjHint span{pointer-events:auto}
+#adjHint{flex:0 0 100%;margin:0;text-align:center;font-size:15px}#adjHint span{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+#playbar.away{opacity:0}#playbar.away button{pointer-events:none}
+#clock{color:#fff;background:#000;padding:4px 8px;border-radius:6px;font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
+#msg{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 24px));background:#fff;color:#17152b;border:2px solid #17152b;border-radius:8px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:9}
+#msg button{background:#17152b;color:#fff;flex:none}
+#playbar,#adjbar{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));transition:opacity .25s}
+@media(max-width:1000px) and (pointer:coarse){#desk:has(#script:focus,#name:focus){top:var(--safe)}}
+/* Settings while reading: the same settings, shown over the reading screen */
+#live{position:fixed;right:12px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100% - 24px));max-height:min(540px,calc(100% - 100px - var(--safe)));z-index:6;display:flex;flex-direction:column;background:var(--desk);border:1px solid var(--line);border-radius:8px;padding:8px 10px 10px}
+#liveTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#liveTop strong{font-size:18px}#liveTop button{min-height:40px}
+#live #sets{display:block;overflow:auto;padding:3px;flex:1;min-height:0}
+#guide.side{inset:auto 12px calc(80px + env(safe-area-inset-bottom,0px)) auto;width:min(400px,calc(100% - 24px));max-height:min(540px,calc(100% - 100px - var(--safe)));z-index:6;border:1px solid var(--line);border-radius:8px;padding:10px}
+#guide.side>div{gap:10px}#guide.side .row:last-child{position:sticky;bottom:-10px;background:var(--desk);padding:6px 0 10px;margin-bottom:-10px}#guide.side h2{font-size:18px}#guide.side .gest div{grid-template-columns:1fr;gap:2px;padding:8px 12px}
+@media(max-width:600px){body.play #playbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}body.play #playbar button{padding:0 4px}#clock{justify-self:center}
+ body.play #msg{bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+ body.adjust #adjbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}#adjbar button{padding:0 6px;line-height:1.15;font-size:15px}#adjHint{grid-column:1/3;text-align:left}#adjHint span{display:block;padding:4px 8px;font-size:14px;line-height:1.25}#doneBtn{grid-column:3;grid-row:1}
+ .gest div{grid-template-columns:1fr;gap:2px}
+ #live,#guide.side{left:0;right:0;width:auto;bottom:calc(120px + env(safe-area-inset-bottom,0px));max-height:max(230px,calc(50% - 124px));border-radius:8px 8px 0 0;border-width:1px 0 0}}
+@media(max-width:1000px){
+ #desk{top:50%}
+ #top{padding:8px 12px}#top h1{display:none}#top button{flex:1;padding:0 8px}
+ #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 12px 8px;margin:0}
+ #cols{display:block;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px))}
+ #cols>section{height:100%;display:none}
+ #desk[data-tab=scripts] #lib,#desk[data-tab=edit] #ed{display:flex}#desk:not([data-tab=set]) #cols>#sets{display:none}
+ #script,#name,select{font-size:16px}
+}
+/* First screen: your script as it will look, a Start button, your scripts and your setup */
+#home{display:none}
+#desk[data-tab=home]{top:var(--safe);display:block;overflow:auto}
+#desk[data-tab=home]>#top,#desk[data-tab=home]>#tabs,#desk[data-tab=home]>#cols{display:none}
+#desk[data-tab=home]>#home{display:grid;gap:16px;max-width:1180px;margin:0 auto;padding:14px 20px calc(24px + env(safe-area-inset-bottom,0px))}
+#hbar{display:flex;align-items:center;gap:10px}
+#hbar h1{font-size:22px;line-height:1.1;margin:0 auto 0 0}
+#meBtn{width:44px;padding:0;border-radius:50%;font-weight:700;font-size:18px;display:grid;place-items:center;flex:none}
+#meBtn svg{width:22px;height:22px;fill:currentColor}
+#hello{margin:0;font-size:18px;color:var(--soft)}
+#hgrid{display:grid;gap:22px 28px;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);grid-template-areas:"cue setup" "lib setup";align-items:start}
+#cue{grid-area:cue;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+#hsetup{grid-area:setup}#hlib{grid-area:lib}
+#home h2{font-size:18px;line-height:1.2;margin:0 0 8px}
+#cueStage{padding:26px 24px;border-bottom:1px solid var(--line)}
+#cueText{font-size:clamp(24px,2.7vw,36px);font-weight:600;line-height:1.32;text-align:center;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
+#cueText.empty{font-size:18px;font-weight:400}
+#cueFoot{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;padding:14px 16px}
+#cueFoot>div:first-child{flex:1 1 220px}
+#home #cueName{margin:0;font-size:20px;overflow-wrap:anywhere}
+#cueMeta{margin:2px 0 0;color:var(--soft);font-size:15px}
+#cueFoot .row{flex:0 1 auto;align-items:center}
+#homeStart{min-height:52px;padding:0 38px;font-size:18px}
+#setupBox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+#mini{position:relative;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+#miniCam{position:absolute;left:50%;top:3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--red);z-index:1}
+#miniText{position:absolute;display:grid;border:2px dashed var(--frame);border-radius:3px}
+#miniText i{background:var(--frame);opacity:.4}
+#setupRows{display:grid;gap:6px}
+#setupRows button{display:grid;gap:1px;text-align:left;padding:7px 12px;min-height:52px;line-height:1.25}
+#setupRows span{color:var(--soft);font-size:14px}#setupRows b{font-weight:600}
+#hlib #lib{display:flex;flex-direction:column;gap:10px}
+#hlib .row>*{flex:0 1 auto}
+#hlib #list{padding:0;overflow:visible;flex:none;display:grid;gap:6px}
+#hlib #list li{align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#hlib #list li:has([aria-current=true]){border-color:var(--frame);box-shadow:inset 5px 0 0 var(--frame)}
+#hlib #list [aria-current=true]{background:none}
+#hlib #list .pick{padding:0 14px;min-height:50px}
+.meta{color:var(--soft);font-size:14px;white-space:nowrap;padding:0 6px;align-self:center}
+#cols .meta{display:none}
+#homeBtn{flex:none}
+#me{position:fixed;inset:var(--safe) 0 0;background:var(--desk);z-index:8;overflow:auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+#me>div{max-width:640px;margin:auto;display:grid;gap:14px}
+#me h2{margin:0;font-size:24px;line-height:1.1}#me h3{margin:6px 0 0;font-size:18px}#me p{margin:0}
+@media(max-width:1000px){#homeBtn{display:none}}
+@media(max-width:600px){#fullBtn2{display:none}}
+@media(max-width:900px){
+ #desk[data-tab=home]>#home{padding:10px 12px calc(20px + env(safe-area-inset-bottom,0px));gap:12px}
+ #hgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"cue" "lib" "setup";gap:20px}
+ #hbar h1{font-size:19px}#hello{font-size:16px}
+ #cueStage{padding:18px 14px}
+ #cueFoot .row{flex:1 1 100%}#cueFoot .row>*{flex:1 1 auto}#cueFoot #homeStart{flex:2 1 130px}
+ #hlib .row>*{flex:1 1 auto}
+ #meName{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="area"><div id="text"></div><div id="count" hidden></div><div id="rate" hidden></div></div>
+  <div id="frame" role="group" aria-label="Text area"></div>
+  <div id="probe" aria-hidden="true"></div>
+  <div id="hud" role="status" hidden></div>
+</div>
+
+<main id="desk" data-tab="edit">
+  <div id="home">
+    <header id="hbar">
+      <h1>Teleprompter My Way</h1>
+      <button id="meBtn" aria-label="Your profile"><span id="meInit"></span><svg id="meIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></button>
+    </header>
+    <p id="hello"></p>
+    <div id="hgrid">
+      <section id="cue" aria-label="Your script">
+        <div id="cueStage"><div id="cueText"></div></div>
+        <div id="cueFoot">
+          <div><h2 id="cueName"></h2><p id="cueMeta"></p></div>
+          <div class="row"><button id="homeEdit">Edit script</button><button id="homeStart" class="go">Start</button></div>
+        </div>
+      </section>
+      <section id="hlib" aria-label="Your scripts"><h2>Your scripts</h2></section>
+      <section id="hsetup" aria-label="Your setup">
+        <h2>Your setup</h2>
+        <div id="setupBox">
+          <div id="mini" role="img" aria-label="Where the text sits on your screen"><i id="miniCam"></i><div id="miniText"><i></i><i></i></div></div>
+          <div id="setupRows">
+            <button data-go="scroll"><span>Scrolling</span><b id="v-scroll"></b></button>
+            <button data-go="area"><span>Text position</span><b id="v-area"></b></button>
+            <button data-go="text"><span>Text</span><b id="v-text"></b></button>
+            <button data-go="gest"><span>Gestures</span><b id="v-gest"></b></button>
+            <button data-go="mode"><span>Mode</span><b id="v-mode"></b></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="top">
+    <button id="homeBtn">Home</button>
+    <h1>Teleprompter My Way</h1>
+    <button id="fullBtn">Full screen</button>
+    <button id="adjustBtn">Place text</button>
+    <button id="startBtn" class="go">Start</button>
+  </div>
+  <div id="tabs" class="seg"><button data-tab="scripts">Home</button><button data-tab="edit">Edit</button><button data-tab="set">Settings</button></div>
+  <div id="cols">
+    <section id="lib" aria-label="Scripts">
+      <div class="row"><button id="newBtn">New script</button></div>
+      <ul id="list"></ul>
+    </section>
+    <section id="ed" aria-label="Edit script">
+      <input id="name" aria-label="Script name" autocomplete="off">
+      <textarea id="script" aria-label="Script text" placeholder="Paste or type your script here."></textarea>
+      <p class="hint" id="stats"></p>
+    </section>
+    <section id="sets" aria-label="Settings"></section>
+  </div>
+</main>
+
+<div id="playbar"><button id="editBtn">Back</button><button id="againBtn">Restart</button><button id="gestBtn" aria-expanded="false">Gestures</button><button id="tuneBtn" aria-expanded="false">Settings</button><button id="fullBtn2">Full screen</button><button id="runBtn" class="go">Pause</button><span id="clock">0:00</span></div>
+<div id="adjbar"><p id="adjHint"><span>Choose where the text sits.</span></p><button data-place="under">Under camera</button><button data-place="around">Around camera</button><button data-place="half">Top half</button><button id="doneBtn" class="go">Done</button></div>
+<aside id="live" hidden aria-label="Settings while reading"><div id="liveTop"><strong>Settings</strong><button id="liveClose">Close</button></div></aside>
+<section id="guide" hidden aria-label="Gestures"><div>
+  <h2>Gestures</h2>
+  <div class="seg two" id="gtabs" role="tablist" aria-label="Gestures"><button role="tab" id="gtab-use" data-gtab="use" aria-controls="gt-use">On or off</button><button role="tab" id="gtab-learn" data-gtab="learn" aria-controls="gt-learn">Learn the gestures</button></div>
+  <div id="gt-use" role="tabpanel" aria-labelledby="gtab-use" class="gpane">
+   <label class="ctl"><span>Tap gestures</span><input type="checkbox" id="g-taps"></label>
+   <p class="hint">Double tap, swipe, pinch and drag on the text while you read.</p>
+  </div>
+  <div id="gt-learn" role="tabpanel" aria-labelledby="gtab-learn" class="gpane" hidden>
+  <h3>Tap gestures</h3>
+  <p>Use these on the text while you read.</p>
+  <dl class="gest">
+    <div><dt>Double tap</dt><dd>Pause, or carry on. With a mouse, double click. On a keyboard, press Space.</dd></div>
+    <div><dt>Swipe right or left</dt><dd>Go faster or slower. This works in Timer and in Automatic Scrolling.</dd></div>
+    <div><dt>Pinch</dt><dd>Make the text bigger or smaller. On a keyboard, press + or -.</dd></div>
+    <div><dt>Drag up or down</dt><dd>Move the text. You can also scroll, or press the arrow keys.</dd></div>
+    <div><dt>Tap a word</dt><dd>Jump to that word.</dd></div>
+    <div><dt>Tap anywhere</dt><dd>Bring back the buttons when they fade. This works with tap gestures off too.</dd></div>
+  </dl>
+
+  </div>
+  <div class="row"><button id="closeGuide" class="go">Done</button></div>
+</div></section>
+<section id="me" hidden aria-label="Your profile"><div>
+  <h2>Your profile</h2>
+  <label class="ctl"><span>Your name</span><input type="text" id="meName" maxlength="40" autocomplete="off" placeholder="Optional"></label>
+  <p class="hint">Your name stays on this device. The first screen greets you with it.</p>
+  <h3>Your reading</h3>
+  <dl class="gest"><div><dt>Scrolling</dt><dd id="me-mode"></dd></div><div><dt>Usual speed</dt><dd id="me-wpm"></dd></div><div><dt>Language</dt><dd id="me-lang"></dd></div><div><dt>Mode</dt><dd id="me-theme"></dd></div></dl>
+  <div class="row"><button id="meSet">Change these settings</button></div>
+  <h3>Your scripts</h3>
+  <p id="meKeep"></p>
+  <div class="row"><button id="closeMe" class="go">Done</button></div>
+</div></section>
+<div id="msg" role="status" hidden><span></span><button hidden></button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id), B=document.body, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let warned=false;
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{if(!warned){warned=true;say('This browser is not saving your scripts. Keep your own copy of them.')}}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---------- Messages ---------- */
+let msgT=0;
+function say(text,label,fn){
+  const b=$('msg').lastElementChild;
+  $('msg').firstElementChild.textContent=text; $('msg').hidden=false;
+  b.hidden=!label; b.textContent=label||''; b.onclick=()=>{$('msg').hidden=true;fn()};
+  clearTimeout(msgT); msgT=setTimeout(()=>$('msg').hidden=true,label?9000:6500);
+}
+
+/* ---------- Settings ---------- */
+const phone=()=>innerWidth<=600;
+const PLACE={
+  under:()=>{const w=Math.min(1,680/innerWidth);return{x:(1-w)/2,y:0,w,h:.4,gap:0}},
+  around:()=>{const w=Math.min(1,1100/innerWidth);return{x:(1-w)/2,y:0,w,h:.4,gap:phone()?90:200}},
+  half:()=>({x:0,y:0,w:1,h:.5,gap:0})
+};
+const MODE={words:'Follow my words',level:'Automatic Scrolling',timer:'Timer'},PLACES={under:'Under camera',around:'Around camera',half:'Top half'};
+let who=String(load('vp.name','')||'').slice(0,40);
+const lang0=navigator.language||'en-US';
+const set=Object.assign({full:matchMedia('(pointer:fine)').matches,mode:'words',lang:lang0,wpm:140,count:3,size:phone()?32:40,theme:'dark'},PLACE[phone()?'half':'under'](),load('vp.set',{}));
+const MAX_SCRIPTS=3,LEAD=1.35;
+/* Day and dark mode set the colours of the text and its background. */
+const THEME={dark:{color:'#ffffff',back:'#000000'},day:{color:'#111111',back:'#ffffff'}};
+if(!THEME[set.theme])set.theme='dark';
+const skin=()=>THEME[set.theme];
+const LANGS={'en-AU':'English (Australia)','en-GB':'English (UK)','en-US':'English (US)','pt-BR':'Portuguese (Brazil)','pt-PT':'Portuguese (Portugal)','es-ES':'Spanish','fr-FR':'French','de-DE':'German','it-IT':'Italian'};
+if(!LANGS[lang0])LANGS[lang0]=lang0; if(!LANGS[set.lang])LANGS[set.lang]=set.lang;
+const HINT={words:'Listens to your words and keeps your place. It looks about two sentences back and ahead. If you go off script, it waits. To go further, move the text yourself.',level:'Moves at the speed below while you talk and stops when you pause. The speed shows on the reading screen.',timer:'Moves at a steady speed from start to finish.'};
+const range=(k,label,min,max,step,unit)=>`<label class="ctl" data-for="${k}"><span>${label}</span><input type="range" id="s-${k}" min="${min}" max="${max}" step="${step}"><output data-unit="${unit}"></output></label>`;
+$('sets').innerHTML=`
+<div id="groups" role="tablist" aria-label="Settings groups">${[['scroll','Scrolling'],['text','Text'],['area','Position'],['gest','Gestures'],['mode','Mode']].map(([k,t])=>`<button role="tab" id="g-${k}" data-group="${k}" aria-controls="p-${k}">${t}</button>`).join('')}</div>
+<div role="tabpanel" id="p-scroll" aria-labelledby="g-scroll">
+ <div class="seg" id="modes"><button data-mode="words">Follow my words</button><button data-mode="level">Automatic Scrolling</button><button data-mode="timer">Timer</button></div>
+ <p class="hint" id="modeHint"></p>
+ <label class="ctl" data-for="lang"><span>Language</span><select id="s-lang">${Object.entries(LANGS).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
+ ${range('wpm','Speed',60,260,1,' wpm')}
+ <label class="ctl" data-for="finish"><span>Finish in</span><input type="text" id="finish" inputmode="numeric" placeholder="1:30" autocomplete="off"></label>
+ ${range('count','Countdown',0,10,1,' s')}
+</div>
+<div role="tabpanel" id="p-text" aria-labelledby="g-text">
+ ${range('size','Size',16,120,1,' px')}
+</div>
+<div role="tabpanel" id="p-area" aria-labelledby="g-area">
+ <div class="seg"><button data-place="under">Under camera</button><button data-place="around">Around camera</button><button data-place="half">Top half</button></div>
+ <label class="ctl" data-for="full"><span>Full screen on Start</span><input type="checkbox" id="s-full"></label>
+ <p class="hint" data-for="full">Hides the address bar and the menu bar while you read, so the text reaches the top of the screen, next to the camera.</p>
+</div>
+<div role="tabpanel" id="p-mode" aria-labelledby="g-mode">
+ <div class="seg two" id="themes"><button data-theme="day">Day mode</button><button data-theme="dark">Dark mode</button></div>
+ <p class="hint">Day mode shows black text on white. Dark mode shows white text on black. The buttons follow the mode.</p>
+</div>
+<div role="tabpanel" id="p-gest" aria-labelledby="g-gest">
+ <label class="ctl"><span>Tap gestures</span><input type="checkbox" id="s-taps"></label>
+ <p class="hint">Double tap, swipe, pinch and drag on the text while you read.</p>
+ <button id="gestBtn2">Learn the gestures</button>
+</div>
+`;
+function group(k){
+  if(!$('p-'+k))k='scroll';
+  document.querySelectorAll('#groups button').forEach(b=>{const on=b.dataset.group===k;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('p-'+b.dataset.group).hidden=!on});
+  $('sets').scrollTop=0;save('vp.group',k)}
+$('groups').onclick=e=>e.target.dataset.group&&group(e.target.dataset.group);
+$('groups').onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();
+  const all=[...$('groups').children],b=all[(all.indexOf(e.target)+d+all.length)%all.length];group(b.dataset.group);b.focus()};
+const KEYS=['lang','wpm','count','size'];
+function fit(){set.w=clamp(set.w,.15,1);set.h=clamp(set.h,.1,1);set.x=clamp(set.x,0,1-set.w);set.y=clamp(set.y,0,1-set.h)}
+/* ---------- Settings while reading: move the settings panel over the reading screen and back ---------- */
+function openLive(){closeGuide();$('live').append($('sets'));$('live').hidden=false;$('tuneBtn').setAttribute('aria-expanded',true);wake()}
+function closeLive(){if($('live').hidden)return;$('live').hidden=true;$('cols').append($('sets'));$('tuneBtn').setAttribute('aria-expanded',false);wake()}
+$('tuneBtn').onclick=()=>$('live').hidden?openLive():closeLive();$('liveClose').onclick=closeLive;
+/* ---------- Gesture guide ---------- */
+let guideFrom=null;
+function gtab(k){document.querySelectorAll('#gtabs button').forEach(b=>{const on=b.dataset.gtab===k;b.setAttribute('aria-pressed',on);b.setAttribute('aria-selected',on);$('gt-'+b.dataset.gtab).hidden=!on});$('guide').scrollTop=0}
+/* On the reading screen the gestures open beside the text, as Settings does, and the text keeps moving. Elsewhere they fill the page. */
+function openGuide(k='use'){const side=B.classList.contains('play');guideFrom=document.activeElement;if(side)closeLive();$('msg').hidden=true;gtab(k==='learn'?'learn':'use');
+  $('guide').classList.toggle('side',side);$('guide').hidden=false;$('gestBtn').setAttribute('aria-expanded',true);if(!side)$('closeGuide').focus({preventScroll:true});$('guide').scrollTop=0;wake()}
+function closeGuide(){if($('guide').hidden)return;const side=$('guide').classList.contains('side');$('guide').hidden=true;$('gestBtn').setAttribute('aria-expanded',false);if(side)wake();else guideFrom?.focus?.()}
+$('gestBtn').onclick=()=>$('guide').hidden?openGuide('use'):closeGuide();$('gestBtn2').onclick=()=>openGuide('learn');$('gtabs').onclick=e=>e.target.dataset.gtab&&gtab(e.target.dataset.gtab);$('closeGuide').onclick=closeGuide;
+function drawSet(){
+  for(const k of KEYS){const e=$('s-'+k),v=set[k];if(e.value!==String(v))e.value=v;
+    const o=e.parentElement.querySelector('output');if(o)o.textContent=v+o.dataset.unit}
+  for(const id of['s-taps','g-taps'])$(id).checked=set.taps!==false;
+  $('s-full').checked=!!set.full;
+  document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===set.theme));
+  document.documentElement.dataset.theme=set.theme==='day'?'light':'dark';
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===set.mode));
+  $('modeHint').textContent=HINT[set.mode];
+  $('rate').textContent=set.wpm+' wpm';$('rate').hidden=set.mode!=='level';
+  document.querySelector('[data-for=lang]').hidden=set.mode!=='words';
+  document.querySelector('[data-for=wpm]').hidden=set.mode==='words';
+  document.querySelector('[data-for=finish]').hidden=set.mode!=='timer';
+  if(document.activeElement!==$('finish'))$('finish').value=mmss(words.length/set.wpm*60);
+  B.style.background=document.documentElement.style.background=skin().back;
+  drawHome();
+}
+const mmss=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
+function changed(){save('vp.set',set);drawSet();relayout()}
+for(const k of KEYS)$('s-'+k).addEventListener('input',e=>{const v=e.target.value;set[k]=typeof set[k]==='number'?+v:v;changed()});
+$('finish').addEventListener('input',e=>{const m=e.target.value.trim().match(/^(?:(\d+):)?(\d+)$/);if(!m||!words.length)return;
+  const s=(+m[1]||0)*60+ +m[2];if(s>0){set.wpm=clamp(Math.round(words.length/s*60),10,600);changed()}});
+$('finish').addEventListener('blur',drawSet);
+$('modes').onclick=e=>{if(e.target.dataset.mode){set.mode=e.target.dataset.mode;changed()}};
+$('themes').onclick=e=>{const t=e.target.dataset.theme;if(!t)return;set.theme=t;changed()};
+$('s-taps').onchange=$('g-taps').onchange=e=>{set.taps=e.target.checked;changed()};
+document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{Object.assign(set,PLACE[b.dataset.place]());changed()});
+
+/* ---------- Scripts ---------- */
+const SAMPLE={id:'sample',name:'Sample script',sample:true,text:`Hi, and welcome back to the channel.
+
+Today I want to show you how to record a video without losing your place.
+
+Put the text right beside the camera, press start, and speak at your own pace. The words move up as you say them.
+
+If you stop to think, the text waits for you. When you carry on, so does the script.
+
+Replace this sample with your own words, then press Start.`};
+let scripts=load('vp.scripts',null)||[SAMPLE], cur=load('vp.cur','');
+if(!scripts.length)scripts=[SAMPLE];
+const now=()=>scripts.find(s=>s.id===cur)||scripts[0];
+cur=now().id;
+const keep=()=>{save('vp.scripts',scripts);save('vp.cur',cur)};
+const mine=()=>scripts.filter(s=>!s.sample).length;
+function drawList(){
+  $('list').replaceChildren(...scripts.map(s=>{
+    const li=document.createElement('li'),p=document.createElement('button'),m=document.createElement('span'),d=document.createElement('button');
+    p.className='pick';p.textContent=s.name||'Untitled';p.title=p.textContent;p.setAttribute('aria-current',s.id===cur);
+    p.onclick=()=>{pick(s.id);if(atHome())$('desk').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});else tab('edit')};
+    const n=count(s);m.className='meta';m.textContent=n===1?'1 word':n+' words';
+    d.className='del';d.textContent='×';d.setAttribute('aria-label','Delete '+p.textContent);d.onclick=()=>remove(s);
+    li.append(p,m,d);return li}));
+  drawHome();
+}
+function pick(id){cur=id;keep();const s=now();$('name').value=s.name;$('script').value=s.text;pos=0;secs=0;drawList();parse()}
+function add(name,text){const s={id:uid(),name,text};scripts.push(s);return s}
+function remove(s){
+  const i=scripts.indexOf(s);scripts.splice(i,1);
+  if(!scripts.length)scripts.push({id:uid(),name:'Untitled',text:'',sample:true});
+  pick(s.id===cur?scripts[Math.min(i,scripts.length-1)].id:cur);
+  say(`Deleted "${s.name}".`,'Undo',()=>{scripts.splice(i,0,s);pick(s.id)});
+}
+function edited(){const s=now();s.name=$('name').value;s.text=$('script').value;delete s.sample;keep();drawList();parse()}
+$('name').oninput=$('script').oninput=edited;
+$('newBtn').onclick=()=>{
+  if(mine()>=MAX_SCRIPTS){say(`The app holds ${MAX_SCRIPTS} scripts. Delete one first.`);return}
+  pick(add('Untitled','').id);tab('edit');$('script').focus()};
+
+/* ---------- First screen ---------- */
+const VIEWS=['home','edit','set'],atHome=()=>$('desk').dataset.tab==='home';
+const counted=new WeakMap();
+function count(s){const c=counted.get(s);if(c&&c.t===s.text)return c.n;const n=(s.text||'').split(/\s+/).filter(Boolean).length;counted.set(s,{t:s.text,n});return n}
+/* The script list lives on the first screen, and beside the editor on a wide screen. */
+function tab(t){if(t==='scripts')t='home';if(!VIEWS.includes(t))t='home';
+  const d=$('desk'),to=t==='home'?$('hlib'):$('cols');d.dataset.tab=t;d.scrollTop=0;
+  if($('lib').parentElement!==to)t==='home'?to.append($('lib')):to.prepend($('lib'));
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+  try{sessionStorage.setItem('vp.view',t)}catch{}
+  drawHome()}
+function placeName(){for(const k in PLACES){const p=PLACE[k]();if(['x','y','w','h'].every(f=>Math.abs(p[f]-set[f])<.006)&&!p.gap===!set.gap)return PLACES[k]}return 'Your own area'}
+function drawHome(){
+  const s=now(),t=(s?.text||'').trim().replace(/\n\s*\n/g,'\n'),n=words.length;
+  $('hello').textContent=(who?`Hello, ${who}. `:'')+'Choose a script, check your setup, then press Start.';
+  $('meInit').textContent=who?[...who][0].toUpperCase():'';$('meIcon').style.display=who?'none':'';
+  $('cueName').textContent=s?.name||'Untitled';
+  const c=$('cueText');c.textContent=t?t.slice(0,320):'This script has no words yet. Press "Edit script" to add them.';c.classList.toggle('empty',!t);
+  Object.assign($('cueStage').style,{background:skin().back,color:skin().color});
+  $('cueMeta').textContent=n?`${n} words. About ${mmss(n/set.wpm*60)} at ${set.wpm} words a minute.`:'No words yet.';
+  $('v-scroll').textContent=MODE[set.mode]+(set.mode==='words'?`, ${LANGS[set.lang]||set.lang}`:`, ${set.wpm} words a minute`);
+  $('v-area').textContent=placeName();
+  $('v-text').textContent=`Size ${set.size}`;
+  $('v-gest').textContent=`Tap gestures ${set.taps===false?'off':'on'}`;$('v-mode').textContent=set.theme==='day'?'Day mode':'Dark mode';
+  /* A small picture of this screen: the camera at the top and the area the text uses. */
+  const W=innerWidth,H=innerHeight,tall=H>=W,box=$('miniText'),px=set.w*W;
+  Object.assign($('mini').style,{width:(tall?Math.max(64,132*W/H):170)+'px',height:(tall?132:Math.max(70,170*H/W))+'px',background:skin().back});
+  const g=set.gap?Math.min(set.gap,Math.max(0,px-120))/px*100:0;
+  Object.assign(box.style,{left:set.x*100+'%',top:set.y*100+'%',width:set.w*100+'%',height:set.h*100+'%',gridTemplateColumns:g?`1fr ${g}% 1fr`:'1fr'});
+  box.lastElementChild.hidden=!g;box.lastElementChild.style.gridColumn=g?3:'';
+  if(!$('me').hidden)drawMe()}
+$('homeStart').onclick=()=>start();$('homeEdit').onclick=()=>tab('edit');$('homeBtn').onclick=()=>tab('home');
+$('setupRows').onclick=e=>{const b=e.target.closest('[data-go]');if(b){group(b.dataset.go);tab('set')}};
+/* ---------- Your profile: a name and the usual reading settings, kept on this device ---------- */
+let meFrom=null;
+function drawMe(){
+  const n=scripts.length;
+  $('me-mode').textContent=MODE[set.mode];$('me-wpm').textContent=set.wpm+' words a minute';$('me-lang').textContent=LANGS[set.lang]||set.lang;$('me-theme').textContent=set.theme==='day'?'Day':'Dark';
+  $('meKeep').textContent=`${n} script${n===1?'':'s'}. `+'They are saved in this browser, on this device.'}
+function openMe(){meFrom=document.activeElement;$('meName').value=who;drawMe();$('me').hidden=false;$('me').scrollTop=0;$('closeMe').focus({preventScroll:true})}
+function closeMe(){$('me').hidden=true;meFrom?.focus?.()}
+$('meBtn').onclick=openMe;$('closeMe').onclick=closeMe;
+$('meName').oninput=e=>{who=e.target.value.trim().slice(0,40);save('vp.name',who);drawHome()};
+$('meSet').onclick=()=>{closeMe();group('scroll');tab('set')};
+$('tabs').onclick=e=>e.target.dataset.tab&&tab(e.target.dataset.tab);
+
+/* On a phone the controls grow while you type. Hold that size until the tap lands, or the button moves away from the finger. */
+$('desk').addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
+$('desk').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='newBtn'&&document.activeElement?.matches('#script,#name'))document.activeElement.blur()});
+
+/* ---------- Words and lines ---------- */
+let words=[],spans=[],lines=[],lineOf=[],pos=0,y=0,layT=0;
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'');
+let keyIdx=[],keys=[],starts=[]; /* starts: true for a word that begins a sentence */
+function parse(){
+  words=[];
+  now().text.split('\n').forEach(p=>{const t=p.trim().split(/\s+/).filter(Boolean);
+    if(!t.length){if(words.length)words.at(-1).blank=true}
+    else{t.forEach(x=>words.push({t:x,n:norm(x)}));words.at(-1).end=true}});
+  keyIdx=[];keys=[];starts=[];let fresh=true;
+  words.forEach((w,i)=>{if(w.n){keyIdx.push(i);keys.push(w.n);starts.push(fresh);fresh=false}if(w.end||/[.!?\u2026]["'\u201d\u2019)\]]*$/.test(w.t))fresh=true});
+  pos=clamp(pos,0,words.length);
+  $('stats').textContent=words.length?`${words.length} words. About ${mmss(words.length/set.wpm*60)} at ${set.wpm} words a minute.`:'';
+  drawSet();relayout();
+}
+function relayout(){if(!layT)layT=requestAnimationFrame(()=>{layT=0;layout()})}
+function layout(){
+  const W=$('stage').clientWidth,H=$('stage').clientHeight,a=$('area').style,px=set.w*W;
+  const box={left:set.x*W+'px',top:set.y*H+'px',width:px+'px',height:set.h*H+'px'};
+  Object.assign(a,box);Object.assign($('frame').style,box);
+  const css={fontSize:set.size+'px',lineHeight:LEAD,color:skin().color};
+  Object.assign($('text').style,css);Object.assign($('probe').style,css);
+  const pr=$('probe');pr.replaceChildren(...[...words.map(w=>w.t),'\u00a0'].map(t=>{const s=document.createElement('span');s.textContent=t;return s}));
+  const wd=[...pr.children].map(s=>s.getBoundingClientRect().width),sp=wd.pop();pr.replaceChildren();
+  const pad=10,gap=Math.min(set.gap,Math.max(0,px-120)),cols=gap?2:1,room=(px-gap)/cols-pad*2;
+  lines=[];lineOf=[];spans=[];
+  let L=null,c=0,used=0;
+  const open=()=>{L={first:0,n:0,el:document.createElement('div'),cells:[]};L.el.className='ln';
+    if(gap){L.el.classList.add('gap');L.el.style.gridTemplateColumns=`minmax(0,1fr) ${gap}px minmax(0,1fr)`;
+      const m=()=>document.createElement('div');L.cells=[m(),m()];L.el.append(L.cells[0],m(),L.cells[1]);L.cells.forEach(x=>x.style.padding=`0 ${pad}px`)}
+    else{L.cells=[L.el];L.el.style.padding=`0 ${pad}px`}
+    c=0;used=0;lines.push(L)};
+  words.forEach((w,i)=>{
+    if(!L)open();
+    let need=wd[i]+(used?sp:0);
+    if(used&&used+need>room){if(c+1<cols){c++;used=0}else open();need=wd[i]}
+    if(!L.n)L.first=i;
+    const s=document.createElement('span');s.textContent=w.t;s.dataset.i=i;if(wd[i]>room)s.className='long';
+    if(used)L.cells[c].append(' ');L.cells[c].append(s);
+    used+=need;L.n++;spans.push(s);lineOf.push(lines.length-1);
+    if(w.end){if(w.blank)L.el.style.paddingBottom=set.size*LEAD*.6+'px';L=null}
+  });
+  $('text').replaceChildren(...lines.map(l=>l.el));
+  lines.forEach(l=>{l.top=l.el.offsetTop;l.h=l.el.offsetHeight});
+  marked=0;mark();y=target(pos);paint();
+}
+let marked=0;
+function mark(){const p=Math.floor(pos);
+  while(marked<p&&marked<spans.length)spans[marked++].classList.add('said');
+  while(marked>p)spans[--marked].classList.remove('said')}
+function target(pos){
+  if(!lines.length)return 0;
+  if(pos>=words.length){const l=lines.at(-1);return l.top+l.h}
+  const i=Math.floor(pos),l=lines[lineOf[i]];return l.top+l.h*(pos-l.first)/l.n}
+const paint=()=>{$('text').style.transform=`translate3d(0,${(set.size*LEAD-y).toFixed(2)}px,0)`};
+
+/* ---------- Following the speaker ---------- */
+function near(a,b){
+  if(a===b)return true;
+  const s=Math.min(a.length,b.length),g=Math.max(a.length,b.length);
+  if(s<4||g-s>3)return false;
+  if(a.startsWith(b)||b.startsWith(a))return true;
+  if(g-s>2)return false;
+  const lim=g>=8?2:1;let row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){let d=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const t=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,d+(a[i-1]!==b[j-1]));d=t}}
+  return row[b.length]<=lim}
+/* keys: script words. at: index of the next word expected. heard: latest spoken words. Returns the new index.
+   o.lim: the first and last place it may look. o.starts: where sentences begin. o.stray: many words were heard and none fitted.
+   A short word counts half. The further the jump, the more words must fit. Going back needs the most, unless the
+   words heard begin a sentence, which is how people read a passage again. */
+const heavy=w=>w.length>3?1:.5;
+function follow(keys,at,heard,o={}){
+  const h=heard.slice(-6);if(!h.length)return at;
+  const none={m:0,wt:0,lo:0},count=e=>{
+    let k=h.length-1;if(!near(keys[e],h[k])&&!(--k>=0&&near(keys[e],h[k])))return none;
+    let m=1,wt=heavy(keys[e]),lo=e,j=e-1;k--;
+    while(k>=0&&j>=0){
+      if(near(keys[j],h[k])){m++;wt+=heavy(keys[j]);lo=j;j--;k--}
+      else if(k>0&&near(keys[j],h[k-1]))k--;
+      else if(j>0&&near(keys[j-1],h[k]))j--;
+      else{j--;k--}}
+    return{m,wt,lo}};
+  const here=at>0?count(at-1):none,adrift=h.length>=5&&!here.m; /* adrift: the latest words do not fit where the text is */
+  const[first,end]=o.lim||[Math.max(0,at-60),Math.min(keys.length,at+45)];
+  let best=at-1,score=here.m;
+  for(let e=first;e<end;e++){
+    const d=e-(at-1);if(!d)continue;
+    const{m,wt,lo}=count(e);if(!m)continue;
+    const gaps=e-lo+1-m;
+    const fits=o.stray?m>=4&&wt>=3&&gaps<=1
+      :d<0?(o.starts?.[lo]&&!gaps?m>=3&&wt>=2:m>=4&&wt>=3&&gaps<=1)
+      :d>20?m>=4&&wt>=3:d>8?m>=3&&wt>=2.5
+      :adrift?m>=3&&wt>=2&&gaps<=1
+      :d<=2?wt>=1:m>=2&&wt>=1.5;
+    if(!fits)continue;
+    const v=m-Math.abs(d)*.05;if(v>score){score=v;best=e}}
+  return best+1}
+/* Where following may look: from two sentences before the one being read to two sentences after it,
+   and at least 12 words each way. Further than that, the reader moves the text. */
+function span(at){
+  let a=Math.min(at,keys.length-1),b=at+1,n=0;
+  for(;a>0;a--)if(starts[a]&&++n===3)break;
+  for(n=0;b<keys.length;b++)if(starts[b]&&++n===3)break;
+  return[Math.max(0,at-60,Math.min(a,at-12)),Math.min(keys.length,at+45,Math.max(b,at+12))]}
+let tail=[],heardN=0,astray=0,cutEars=null;
+/* The text was moved by hand or by a pause. What was said before that no longer counts. */
+function forget(){tail=[];heardN=0;astray=0;cutEars?.()}
+function hear(text){
+  if(!running||counting)return;
+  const w=text.split(/\s+/).map(norm).filter(Boolean);
+  if(w.length>heardN)astray+=w.length-heardN;heardN=w.length;tail=w.slice(-6);
+  let at=keyIdx.findIndex(i=>i>=pos);if(at<0)at=keys.length;
+  const to=follow(keys,at,tail,{lim:span(at),starts,stray:astray>=6});
+  if(to!==at){pos=to>=keys.length?words.length:keyIdx[to];astray=0;mark()}
+}
+
+/* ---------- Microphone ---------- */
+const OFFLINE='Follow my words needs the internet in this browser, and you are offline. Connect, or use Timer or Automatic Scrolling.';
+const NOMIC='No microphone access here. Allow the microphone, then press Start again. Timer always works.';
+let ears=null,micT=0,micUp=false;
+const PAUSE=2000,MIC={echoCancellation:false,noiseSuppression:true,autoGainControl:false},MICWAIT='The microphone is not on yet. Look for a microphone request near the address bar of your browser and allow it.';
+function micOn(){micUp=true;clearTimeout(micT);if(!$('msg').hidden&&$('msg').firstElementChild.textContent===MICWAIT)$('msg').hidden=true}
+function listen(){
+  micUp=false;clearTimeout(micT);
+  if(set.mode==='timer')return true;
+  micT=setTimeout(()=>{if(running&&!micUp)say(MICWAIT)},5000);
+  if(set.mode==='level'){levelEars();return true}
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){stop();say('This browser cannot recognise speech. Use Chrome or Safari, or choose another scrolling mode.');return false}
+  speechEars(R);return true}
+function deaf(){const e=ears;ears=null;cutEars=null;e?.()}
+function speechEars(R){
+  let live=true,r=null,fails=0,t=0,base=0,drop=0,len=0,open=0,head='',stale='',last=0;
+  const list=x=>x.trim().split(/\s+/).filter(Boolean);
+  /* cut: start again from here. base is the first result that still counts, and drop is how many of its words are old. */
+  const cut=()=>{base=open?len-1:len;drop=open;stale=head};
+  const go=()=>{if(!live)return;base=drop=len=open=0;r=new R();r.lang=set.lang;r.continuous=true;r.interimResults=true;r.onstart=r.onaudiostart=micOn;
+    r.onresult=e=>{if(!live)return;micOn();fails=0;const n=e.results.length,now=performance.now();
+      if(n<len)base=drop=0;else if(now-last>PAUSE)cut();
+      last=now;let s='';
+      for(let i=Math.max(base,n-6);i<n;i++){let w=list(e.results[i][0].transcript);
+        if(i===base&&drop){if(w.length>=drop&&norm(w[0])===stale)w=w.slice(drop);else drop=0}
+        s+=' '+w.join(' ')}
+      const end=list(e.results[n-1][0].transcript);len=n;open=e.results[n-1].isFinal?0:end.length;head=norm(end[0]||'');hear(s)};
+    r.onerror=e=>{if(!live)return;
+      if(/not-allowed|audio-capture|service-not/.test(e.error)){live=false;stop();say(NOMIC)}
+      else if(e.error==='language-not-supported'){live=false;stop();say('Speech recognition does not support this language here. Choose another language or mode.')}
+      else if(e.error==='network'&&navigator.onLine===false){live=false;stop();say(OFFLINE)}
+      else if(e.error!=='no-speech'&&e.error!=='aborted'&&++fails>5){live=false;stop();say('Speech recognition lost its connection. Press Start to carry on, or use Timer.')}};
+    r.onend=()=>{if(live)t=setTimeout(go,150+fails*400)};
+    try{r.start()}catch{live=false;stop();say(NOMIC)}};
+  ears=()=>{live=false;clearTimeout(t);try{r?.abort()}catch{}};cutEars=cut;
+  go()}
+let talking=false;
+function levelEars(){
+  let live=true,stream=null,ctx=null,t=0;
+  ears=()=>{live=false;talking=false;clearInterval(t);stream?.getTracks().forEach(x=>x.stop());ctx?.close().catch(()=>{})};
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!navigator.mediaDevices?.getUserMedia||!AC){stop();say(NOMIC);return}
+  ctx=new AC();ctx.resume?.();
+  navigator.mediaDevices.getUserMedia({audio:MIC}).then(s=>{
+    if(!live){s.getTracks().forEach(x=>x.stop());return}
+    stream=s;micOn();const an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(s).connect(an);
+    const buf=new Float32Array(1024);let floor=.004,last=0;
+    t=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(const v of buf)q+=v*v;q=Math.sqrt(q/1024);
+      floor=q<floor?floor*.8+q*.2:Math.min(floor*1.002,.02);
+      if(q>Math.max(floor*3,.008))last=performance.now();
+      talking=performance.now()-last<400},50);
+  }).catch(()=>{if(live){stop();say(NOMIC)}})}
+
+/* ---------- Playing ---------- */
+let running=false,counting=0,secs=0,prev=0,lock=null,idleT=0;
+const view=v=>{if(v!=='play'&&pos>=words.length){pos=0;secs=0;mark()}B.classList.toggle('play',v==='play');B.classList.toggle('adjust',v==='adjust');if(v!=='play'){$('hud').hidden=true;closeLive();if($('guide').classList.contains('side'))closeGuide();fullOff()}$('frame').hidden=v==='play'};
+function wake(){$('playbar').classList.remove('away');clearTimeout(idleT);idleT=setTimeout(()=>running&&$('live').hidden&&$('playbar').classList.add('away'),2500)}
+function start(){
+  if(!words.length){say('Add some text first.');return}
+  if(set.full&&canFull&&!isFull()&&navigator.userActivation?.isActive!==false)fullOn().then(()=>autoFull=true,()=>{});
+  document.activeElement?.blur?.();
+  if(pos>=words.length){pos=0;secs=0;mark()}
+  view('play');running=true;counting=set.count;forget();prev=performance.now();
+  $('runBtn').textContent='Pause';wake();
+  if(!load('vp.tip',false)&&set.taps!==false){save('vp.tip',true);say('Double tap to pause. Swipe sideways to change speed. Pinch to resize the text.','All gestures',()=>openGuide('learn'))}
+  if(!listen())return;
+  navigator.wakeLock?.request('screen').then(l=>{running?lock=l:l.release()}).catch(()=>{});
+}
+function stop(){clearTimeout(micT);running=false;counting=0;$('count').hidden=true;deaf();lock?.release().catch(()=>{});lock=null;$('runBtn').textContent='Start';wake()}
+const toggle=()=>running?stop():start();
+$('startBtn').onclick=()=>start();$('runBtn').onclick=toggle;
+$('editBtn').onclick=()=>{stop();view('desk')};
+$('againBtn').onclick=()=>{pos=0;secs=0;forget();mark()};
+$('adjustBtn').onclick=()=>view('adjust');$('doneBtn').onclick=()=>view('desk');
+function tick(t){
+  const dt=clamp((t-prev)/1000||0,0,.1);prev=t;
+  if(running&&counting>0){counting-=dt;$('count').hidden=counting<=0;$('count').textContent=Math.ceil(counting);if(counting<=0)counting=0}
+  else if(running){secs+=dt;
+    if(set.mode==='timer'||(set.mode==='level'&&talking)){pos=Math.min(words.length,pos+set.wpm/60*dt);mark()}
+    if(pos>=words.length)stop()}
+  const g=target(pos);if(Math.abs(g-y)>.1){y+=(g-y)*(1-Math.exp(-dt*(set.mode==='timer'?14:5)));paint()}
+  const c=mmss(Math.floor(secs));if($('clock').textContent!==c)$('clock').textContent=c;
+  requestAnimationFrame(tick)}
+function nudge(n){if(!lines.length)return;const l=clamp((pos>=words.length?lines.length:lineOf[Math.floor(pos)])+n,0,lines.length-1);pos=lines[l].first;forget();mark()}
+addEventListener('keydown',e=>{
+  if(!$('guide').hidden){if(e.key==='Escape'){closeGuide();return}if(!$('guide').classList.contains('side'))return}
+  if(!$('me').hidden){if(e.key==='Escape')closeMe();return}
+  if(e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key;
+  if(k===' '){if(e.target.matches('button'))e.target.blur();e.preventDefault();toggle()}
+  else if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();nudge(k==='ArrowDown'?1:-1)}
+  else if(k==='Escape'){if(!$('live').hidden)closeLive();else{stop();view('desk')}}
+  else if(k==='+'||k==='='||k==='-'){set.size=clamp(set.size+(k==='-'?-2:2),16,120);changed()}});
+addEventListener('keyup',e=>{if(e.key===' '&&e.target.matches('button'))e.preventDefault()});
+/* A tap while the buttons are hidden only brings them back. It never presses Stop by accident. */
+let blind=0;
+addEventListener('pointerdown',e=>{if(!B.classList.contains('play'))return;blind=$('playbar').classList.contains('away')?performance.now():0;wake()},true);
+addEventListener('click',e=>{if(blind&&performance.now()-blind<700){e.preventDefault();e.stopImmediatePropagation()}blind=0},true);
+addEventListener('pointermove',()=>B.classList.contains('play')&&wake());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop()});
+
+/* Gestures on the reading area: drag up or down moves the text, a tap on a word jumps to it,
+   a double tap pauses or carries on, a swipe left or right changes the speed, a pinch resizes the text. */
+let grab=null,wheel=0,hudT=0,tapT=0,lastTap=0,pinch=null;
+const touches=new Map();
+function hud(t){if(!B.classList.contains('play'))return;$('hud').textContent=t;$('hud').hidden=false;clearTimeout(hudT);hudT=setTimeout(()=>$('hud').hidden=true,1100)}
+function faster(n,from=set.wpm){
+  if(set.mode==='words'){hud('Speed is for Timer and Automatic Scrolling');return}
+  const v=clamp(from+n,Math.min(60,from),Math.max(260,from));if(v!==set.wpm){set.wpm=v;save('vp.set',set);drawSet()}hud(set.wpm+' words a minute')}
+function resize(v){v=clamp(Math.round(v),16,120);if(v!==set.size){set.size=v;changed()}hud('Text size '+set.size)}
+const spread=()=>{const[a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+const S=$('stage');
+S.addEventListener('pointerdown',e=>{wake();if(set.taps===false)return;
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});try{S.setPointerCapture(e.pointerId)}catch{}
+  if(touches.size===2){grab=null;clearTimeout(tapT);lastTap=0;pinch={d:spread()||1,size:set.size}}
+  else if(touches.size===1)grab={x:e.clientX,y:e.clientY,l:0,el:e.target,wpm:set.wpm}});
+S.addEventListener('pointermove',e=>{const t=touches.get(e.pointerId);if(!t)return;t.x=e.clientX;t.y=e.clientY;
+  if(pinch){if(touches.size===2)resize(pinch.size*spread()/pinch.d);return}
+  if(!grab)return;const dx=e.clientX-grab.x,dy=grab.y-e.clientY;
+  if(!grab.axis){if(Math.hypot(dx,dy)<12)return;grab.axis=Math.abs(dx)>Math.abs(dy)*1.5?'x':'y';grab.moved=true}
+  if(grab.axis==='x'){const n=Math.round(dx/24)*5;if(n!==grab.l){grab.l=n;faster(n,grab.wpm)}}
+  else{const n=Math.round(dy/(set.size*LEAD))-grab.l;if(n){grab.l+=n;nudge(n)}}});
+const lift=e=>{if(!touches.delete(e.pointerId))return;
+  if(pinch){if(!touches.size)pinch=null;return}
+  const g=grab;grab=null;if(!g||g.moved||e.type==='pointercancel')return;
+  const at=performance.now();clearTimeout(tapT);
+  if(at-lastTap<320){lastTap=0;if(B.classList.contains('play')){toggle();hud(running?'Reading':'Paused')}return}
+  lastTap=at;const i=g.el.dataset?.i;if(i)tapT=setTimeout(()=>{pos=+i;forget();mark()},320)};
+S.addEventListener('pointerup',lift);S.addEventListener('pointercancel',lift);
+S.addEventListener('wheel',e=>{e.preventDefault();
+  if(e.ctrlKey){wheel=0;resize(set.size-Math.sign(e.deltaY)*2);return}
+  wheel+=e.deltaY;const n=Math.trunc(wheel/50);if(n){wheel-=n*50;nudge(clamp(n,-3,3))}},{passive:false});
+
+/* Full screen */
+/* Full screen hides the browser's address bar and the menu bar. It can also switch on by itself when reading starts. */
+const canFull=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled),isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let autoFull=false;
+function fullOn(){const el=document.documentElement;return Promise.resolve((el.requestFullscreen||el.webkitRequestFullscreen).call(el))}
+function fullOff(){if(autoFull&&isFull())(document.exitFullscreen||document.webkitExitFullscreen).call(document);autoFull=false}
+if(!canFull){$('fullBtn').hidden=$('fullBtn2').hidden=true;document.querySelectorAll('[data-for=full]').forEach(e=>e.hidden=true)}
+$('fullBtn').onclick=$('fullBtn2').onclick=()=>{autoFull=false;
+  if(isFull())(document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else fullOn().catch(()=>say('Full screen is blocked here. Open the page in its own browser tab.'))};
+const fullText=()=>{$('fullBtn').textContent=$('fullBtn2').textContent=isFull()?'Exit full screen':'Full screen';if(!isFull())autoFull=false};
+document.addEventListener('fullscreenchange',fullText);document.addEventListener('webkitfullscreenchange',fullText);
+$('s-full').onchange=e=>{set.full=e.target.checked;changed()};
+
+/* ---------- Go ---------- */
+group(load('vp.group','scroll'));tab((()=>{try{return sessionStorage.getItem('vp.view')}catch{}})()||'home');fit();pick(cur);
+new ResizeObserver(relayout).observe($('stage'));
+document.fonts?.ready.then(relayout);document.fonts?.addEventListener?.('loadingdone',relayout);
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
